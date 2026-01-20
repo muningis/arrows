@@ -4,6 +4,7 @@
 
 import { canArrowMove, removeArrow } from './arrow.js';
 import { createGrid } from './grid.js';
+import { startArrowAnimation, startBlockedAnimation } from '../engine/renderer.js';
 
 /**
  * Creates initial game state (menu screen)
@@ -46,26 +47,22 @@ export function startNewGame(difficulty, seed, grid) {
  * Handles player clicking an arrow
  * @param {Object} state - Current game state
  * @param {Object} arrow - Clicked arrow
+ * @param {number} timestamp - Current timestamp for animation (default: performance.now())
  * @returns {Object} Updated state (immutable)
  */
-export function handleArrowClick(state, arrow) {
+export function handleArrowClick(state, arrow, timestamp = performance.now()) {
     if (state.status !== 'playing') return state;
     if (arrow.isRemoved) return state;
 
     const canMove = canArrowMove(arrow, state.grid.arrows, state.grid.size);
 
     if (canMove) {
-        // Arrow can move - remove it from grid
-        const updatedArrows = state.grid.arrows.map(a =>
-            a.id === arrow.id ? removeArrow(a) : a
-        );
+        // Arrow can move - start exit animation (removal happens when animation completes)
+        startArrowAnimation(arrow, arrow.direction, state.grid.size, timestamp, 350);
 
+        // Record the move
         const newState = {
             ...state,
-            grid: {
-                ...state.grid,
-                arrows: updatedArrows
-            },
             moveHistory: [
                 ...state.moveHistory,
                 {
@@ -78,15 +75,11 @@ export function handleArrowClick(state, arrow) {
             ]
         };
 
-        // Check for victory
-        const remainingArrows = updatedArrows.filter(a => !a.isRemoved);
-        if (remainingArrows.length === 0) {
-            return { ...newState, status: 'won' };
-        }
-
         return newState;
     } else {
-        // Arrow is blocked - decrease HP
+        // Arrow is blocked - start feedback animation and decrease HP
+        startBlockedAnimation(arrow, timestamp);
+
         const newState = decreaseHP(state);
 
         // Record the move

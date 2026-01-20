@@ -5,7 +5,7 @@
 import { createArrow } from '../game/arrow.js';
 import { createGrid } from '../game/grid.js';
 import { getDifficultyConfig } from '../game/difficulty.js';
-import { isPuzzleSolvable } from './solver.js';
+import { isPuzzleSolvable, hasMutualBlockingCycle } from './solver.js';
 
 /**
  * Creates seeded random number generator
@@ -38,6 +38,7 @@ export function generatePuzzle(difficulty, seed, canvasWidth = 600) {
     const config = getDifficultyConfig(difficulty);
     const rng = createSeededRNG(seed);
     const maxAttempts = 100;
+    let cycleRejections = 0; // Track cycle detection rejections
 
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
         const grid = createGrid(config.gridSize, canvasWidth);
@@ -79,8 +80,16 @@ export function generatePuzzle(difficulty, seed, canvasWidth = 600) {
             grid.arrows.push(createArrow(x, y, direction));
         }
 
+        // Early cycle detection before expensive solver
+        if (hasMutualBlockingCycle(grid.arrows, grid.size)) {
+            cycleRejections++;
+            seed++;
+            continue;
+        }
+
         // Validate solvability
         if (isPuzzleSolvable(grid, 3)) {
+            console.log(`Generated puzzle in ${attempt + 1} attempts (${cycleRejections} cycle rejections)`);
             return grid;
         }
 
