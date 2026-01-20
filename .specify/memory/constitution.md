@@ -1,50 +1,139 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+Sync Impact Report
+==================
+Version: 0.0.0 → 1.0.0 (Initial constitution)
+Ratification: 2026-01-20
+Changes:
+  - NEW: Initial constitution created for browser-based canvas game
+  - NEW: Principle I - Canvas-First Rendering
+  - NEW: Principle II - Click-Only Interaction
+  - NEW: Principle III - Progressive Enhancement
+  - NEW: Principle IV - Performance Budget
+  - NEW: Technical Constraints section
+  - NEW: Development Workflow section
+  - NEW: Governance rules established
+
+Templates Review:
+  ✅ plan-template.md - Constitution Check section will validate canvas usage and performance
+  ✅ spec-template.md - User scenarios align with click interaction requirements
+  ✅ tasks-template.md - Task structure supports independent feature delivery
+  ⚠️  Command files - Generic, no project-specific references requiring updates
+
+Follow-up TODOs:
+  - None
+-->
+
+# Arrow Game Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Canvas-First Rendering
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+All visual elements MUST be rendered using HTML5 Canvas API. No DOM manipulation for game objects is permitted.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+**Rules:**
+- Game state renders entirely within a single canvas element
+- Animation loops use `requestAnimationFrame` exclusively
+- Off-screen canvas permitted for asset pre-rendering and optimization only
+- No CSS animations or transitions for gameplay elements
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+**Rationale:** Canvas provides predictable performance, frame-perfect timing, and eliminates browser layout/reflow concerns for game logic.
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+### II. Click-Only Interaction
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+User input MUST be limited to mouse click events. No keyboard, touch gestures, or other input methods are permitted.
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+**Rules:**
+- All gameplay actions triggered by `click` events on the canvas
+- Click coordinates mapped to game world space for hit detection
+- No hover states, drag operations, or multi-click patterns required
+- Click feedback handled through visual/audio cues, not browser affordances
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+**Rationale:** Click-only interaction ensures accessibility across devices (desktop, mobile, tablet) without complex input handling and maintains focus on simple, intuitive gameplay.
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+### III. Progressive Enhancement
+
+The game MUST function with minimal dependencies and degrade gracefully.
+
+**Rules:**
+- Vanilla JavaScript required; frameworks/libraries need explicit justification
+- No external asset dependencies that block initial playability
+- Audio and visual effects are enhancements, not requirements
+- Game state must be serializable for save/load functionality
+
+**Rationale:** Minimal dependencies reduce complexity, improve load times, and ensure long-term maintainability without external breaking changes.
+
+### IV. Performance Budget (NON-NEGOTIABLE)
+
+The game MUST maintain 60 FPS on target devices and respect memory constraints.
+
+**Rules:**
+- Target: 60 FPS (16.67ms frame budget) on devices from last 5 years
+- Memory: <50MB heap allocation during gameplay
+- Initial load: <2 seconds on 3G connection
+- Canvas draw calls: <1000 per frame
+- Performance regression testing required for all commits
+
+**Rationale:** Smooth gameplay is non-negotiable. Performance budgets prevent feature creep from degrading player experience.
+
+## Technical Constraints
+
+**Browser Targets:**
+- Modern evergreen browsers (Chrome, Firefox, Safari, Edge) - last 2 versions
+- Mobile Safari iOS 14+
+- Chrome Android 90+
+
+**Canvas Requirements:**
+- Single canvas element sized to viewport or fixed aspect ratio
+- 2D rendering context only (no WebGL unless performance-justified)
+- Coordinate system: logical game units mapped to canvas pixels
+
+**Asset Guidelines:**
+- Image formats: PNG for sprites, SVG for UI only if canvas-rendered
+- Audio: MP3/OGG with graceful fallback if unsupported
+- Total asset bundle: <5MB uncompressed
+
+**Code Structure:**
+- Single-project structure: `src/` for source, `tests/` for tests
+- Game loop in `src/engine/`, game logic in `src/game/`
+- Asset loading in `src/assets/`, utilities in `src/lib/`
+
+## Development Workflow
+
+**Testing Philosophy:**
+- Unit tests for game logic (state updates, collision detection, scoring)
+- Integration tests for game loop and canvas rendering output
+- Manual playtesting required for feel and balance
+- Tests are recommended but not mandatory (TEST-SECOND approach acceptable)
+
+**Code Review Gates:**
+- All changes must render without console errors
+- Frame time must stay within budget (use browser DevTools performance profiler)
+- No global state mutations outside game loop
+- Click handlers must include bounds checking
+
+**Documentation:**
+- Inline comments for complex algorithms (e.g., collision detection, pathfinding)
+- README.md with setup instructions and gameplay rules
+- Architecture decisions documented in `docs/` if non-obvious
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+**Amendment Process:**
+1. Propose changes via issue/PR with rationale
+2. Discuss impact on existing code and gameplay
+3. Update constitution version per semantic versioning
+4. Update dependent templates and documentation
+5. Commit with message: `docs: amend constitution to vX.Y.Z (summary)`
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Compliance:**
+- All features must align with Core Principles
+- Performance budget violations require immediate fix or feature rollback
+- Complexity violations (e.g., adding frameworks) require constitution amendment first
+
+**Version Control:**
+- Constitution changes are MAJOR if principles removed/redefined
+- MINOR if new principles/sections added
+- PATCH if clarifications/typos only
+
+**Version**: 1.0.0 | **Ratified**: 2026-01-20 | **Last Amended**: 2026-01-20
