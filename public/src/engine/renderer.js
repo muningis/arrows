@@ -2,7 +2,44 @@
  * Canvas 2D rendering operations
  */
 
-import { gridToCanvas } from '../lib/utils.js';
+import { gridToCanvas, easeOutQuad, lerp } from '../lib/utils.js';
+
+/**
+ * Module-level cache for arrow Path2D shapes
+ * Initialized once and reused for all arrows for performance
+ */
+let ARROW_SHAPES = {
+    body: null,
+    arrowhead: null
+};
+
+let INITIALIZED = false;
+
+/**
+ * Initializes cached Path2D objects for arrow rendering
+ * Must be called once at game start before drawing arrows
+ * @param {number} cellSize - Size of grid cells in pixels
+ */
+export function initializeArrowShapes(cellSize) {
+    if (INITIALIZED) return;
+
+    const bodyLength = cellSize * 0.7;
+    const headSize = 10;
+
+    // Line body (vertical line pointing up by default)
+    ARROW_SHAPES.body = new Path2D();
+    ARROW_SHAPES.body.moveTo(0, 0);
+    ARROW_SHAPES.body.lineTo(0, -bodyLength);
+
+    // Arrowhead (filled triangle at top)
+    ARROW_SHAPES.arrowhead = new Path2D();
+    ARROW_SHAPES.arrowhead.moveTo(0, -bodyLength);
+    ARROW_SHAPES.arrowhead.lineTo(-headSize / 2, -bodyLength + headSize);
+    ARROW_SHAPES.arrowhead.lineTo(headSize / 2, -bodyLength + headSize);
+    ARROW_SHAPES.arrowhead.closePath();
+
+    INITIALIZED = true;
+}
 
 /**
  * Clears entire canvas
@@ -41,65 +78,63 @@ export function drawGrid(ctx, grid) {
 }
 
 /**
- * Draws a single arrow
+ * Draws a single arrow as a line with arrowhead
  * @param {CanvasRenderingContext2D} ctx - Canvas context
  * @param {Object} arrow - Arrow to draw
  * @param {number} cellSize - Pixel size of grid cells
  * @param {boolean} isHovered - True if mouse is over this arrow
+ * @param {number} timestamp - Current animation frame timestamp (for interpolation)
  */
-export function drawArrow(ctx, arrow, cellSize, isHovered = false) {
+export function drawArrow(ctx, arrow, cellSize, isHovered = false, timestamp = 0) {
     if (arrow.isRemoved) return;
 
-    const { canvasX, canvasY } = gridToCanvas(arrow.x, arrow.y, cellSize);
+    let renderX = arrow.x;
+    let renderY = arrow.y;
 
-    // Arrow circle
-    ctx.fillStyle = isHovered ? '#e74c3c' : '#3498db';
-    ctx.beginPath();
-    ctx.arc(canvasX, canvasY, cellSize * 0.35, 0, Math.PI * 2);
-    ctx.fill();
+    // Handle animation interpolation
+    if (arrow.animationState?.isAnimating) {
+        const elapsed = timestamp - arrow.animationState.startTime;
+        const progress = Math.min(elapsed / arrow.animationState.duration, 1.0);
+        const easedProgress = easeOutQuad(progress);
 
-    // Arrow pointer
-    ctx.strokeStyle = '#ecf0f1';
-    ctx.lineWidth = 3;
-    ctx.lineCap = 'round';
+        // Interpolate position
+        renderX = lerp(arrow.animationState.startX, arrow.animationState.endX, easedProgress);
+        renderY = lerp(arrow.animationState.startY, arrow.animationState.endY, easedProgress);
 
-    const arrowLength = cellSize * 0.25;
-
-    ctx.beginPath();
-    ctx.moveTo(canvasX, canvasY);
-
-    switch (arrow.direction) {
-        case 'up':
-            ctx.lineTo(canvasX, canvasY - arrowLength);
-            ctx.moveTo(canvasX, canvasY - arrowLength);
-            ctx.lineTo(canvasX - 5, canvasY - arrowLength + 8);
-            ctx.moveTo(canvasX, canvasY - arrowLength);
-            ctx.lineTo(canvasX + 5, canvasY - arrowLength + 8);
-            break;
-        case 'down':
-            ctx.lineTo(canvasX, canvasY + arrowLength);
-            ctx.moveTo(canvasX, canvasY + arrowLength);
-            ctx.lineTo(canvasX - 5, canvasY + arrowLength - 8);
-            ctx.moveTo(canvasX, canvasY + arrowLength);
-            ctx.lineTo(canvasX + 5, canvasY + arrowLength - 8);
-            break;
-        case 'left':
-            ctx.lineTo(canvasX - arrowLength, canvasY);
-            ctx.moveTo(canvasX - arrowLength, canvasY);
-            ctx.lineTo(canvasX - arrowLength + 8, canvasY - 5);
-            ctx.moveTo(canvasX - arrowLength, canvasY);
-            ctx.lineTo(canvasX - arrowLength + 8, canvasY + 5);
-            break;
-        case 'right':
-            ctx.lineTo(canvasX + arrowLength, canvasY);
-            ctx.moveTo(canvasX + arrowLength, canvasY);
-            ctx.lineTo(canvasX + arrowLength - 8, canvasY - 5);
-            ctx.moveTo(canvasX + arrowLength, canvasY);
-            ctx.lineTo(canvasX + arrowLength - 8, canvasY + 5);
-            break;
+        // Complete animation when progress reaches 1.0
+        if (progress >= 1.0) {
+            arrow.animationState.isAnimating = false;
+            if (arrow.animationState.type === 'exit') {
+                arrow.isRemoved = true;
+            }
+        }
     }
 
-    ctx.stroke();
+    const { canvasX, canvasY } = gridToCanvas(renderX, renderY, cellSize);
+
+    // Rotation angles for each direction
+    const rotations = {
+        up: 0,
+        right: Math.PI / 2,
+        down: Math.PI,
+        left: -Math.PI / 2
+    };
+
+    ctx.save();
+    ctx.translate(canvasX, canvasY);
+    ctx.rotate(rotations[arrow.direction]);
+
+    // Draw line body
+    ctx.strokeStyle = isHovered ? '#e74c3c' : '#3498db';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.stroke(ARROW_SHAPES.body);
+
+    // Draw arrowhead (filled triangle)
+    ctx.fillStyle = isHovered ? '#e74c3c' : '#3498db';
+    ctx.fill(ARROW_SHAPES.arrowhead);
+
+    ctx.restore();
 }
 
 /**
@@ -108,11 +143,12 @@ export function drawArrow(ctx, arrow, cellSize, isHovered = false) {
  * @param {Array<Object>} arrows - Array of arrows to draw
  * @param {number} cellSize - Pixel size of grid cells
  * @param {string|null} hoveredArrowId - ID of hovered arrow (or null)
+ * @param {number} timestamp - Current animation frame timestamp
  */
-export function drawArrows(ctx, arrows, cellSize, hoveredArrowId = null) {
+export function drawArrows(ctx, arrows, cellSize, hoveredArrowId = null, timestamp = 0) {
     for (const arrow of arrows) {
         const isHovered = hoveredArrowId === arrow.id;
-        drawArrow(ctx, arrow, cellSize, isHovered);
+        drawArrow(ctx, arrow, cellSize, isHovered, timestamp);
     }
 }
 
@@ -166,4 +202,53 @@ export function drawGameOverlay(ctx, status) {
     // Reset text alignment
     ctx.textAlign = 'start';
     ctx.textBaseline = 'alphabetic';
+}
+
+/**
+ * Starts an exit animation for an arrow
+ * Arrow will animate smoothly from current position to off-grid position
+ * @param {Object} arrow - Arrow to animate (mutated with animationState)
+ * @param {string} direction - Movement direction ('up', 'down', 'left', 'right')
+ * @param {number} gridSize - Grid dimensions (for calculating off-grid position)
+ * @param {number} startTime - Animation start timestamp (from performance.now())
+ * @param {number} duration - Animation duration in milliseconds (default: 350ms)
+ */
+export function startArrowAnimation(arrow, direction, gridSize, startTime, duration = 350) {
+    // Calculate off-grid end position based on direction
+    const endPositions = {
+        up: { x: arrow.x, y: -1 },
+        down: { x: arrow.x, y: gridSize },
+        left: { x: -1, y: arrow.y },
+        right: { x: gridSize, y: arrow.y }
+    };
+
+    arrow.animationState = {
+        isAnimating: true,
+        startTime: startTime,
+        duration: duration,
+        startX: arrow.x,
+        startY: arrow.y,
+        endX: endPositions[direction].x,
+        endY: endPositions[direction].y,
+        type: 'exit'
+    };
+}
+
+/**
+ * Starts a blocked feedback animation for an arrow
+ * Arrow will briefly animate to indicate blocking (shake/flash effect)
+ * @param {Object} arrow - Arrow to animate
+ * @param {number} startTime - Animation start timestamp
+ */
+export function startBlockedAnimation(arrow, startTime) {
+    arrow.animationState = {
+        isAnimating: true,
+        startTime: startTime,
+        duration: 200,
+        startX: arrow.x,
+        startY: arrow.y,
+        endX: arrow.x, // No movement
+        endY: arrow.y,
+        type: 'blocked'
+    };
 }

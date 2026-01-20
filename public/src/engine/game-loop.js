@@ -5,7 +5,7 @@
 import { createArrow } from '../game/arrow.js';
 import { createGrid } from '../game/grid.js';
 import { handleArrowClick, createInitialGameState, startNewGame, returnToMenu, resetPuzzle } from '../game/game-state.js';
-import { clearCanvas, drawGrid, drawArrows, drawHP, drawGameOverlay } from './renderer.js';
+import { clearCanvas, drawGrid, drawArrows, drawHP, drawGameOverlay, initializeArrowShapes } from './renderer.js';
 import { canvasToGrid, getArrowAtPosition, initializeClickHandler, initializeHoverHandler } from './input.js';
 import { renderMenu, handleMenuClick } from '../ui/menu.js';
 import { renderHUD, handleHUDClick } from '../ui/hud.js';
@@ -32,6 +32,10 @@ let frameStats = {
 function initializeGame() {
     canvas = document.getElementById('game-canvas');
     ctx = canvas.getContext('2d');
+
+    // Initialize arrow shapes (Path2D cache) - call once at startup
+    const approximateCellSize = canvas.width / 10; // Will be adjusted when puzzle loads
+    initializeArrowShapes(approximateCellSize);
 
     gameState = createInitialGameState();
 
@@ -108,6 +112,13 @@ function handleCanvasClick(canvasX, canvasY) {
         return;
     }
 
+    // Ignore clicks during animation
+    const hasActiveAnimation = gameState.grid.arrows.some(a => a.animationState?.isAnimating);
+    if (hasActiveAnimation) {
+        console.log('Animation in progress, ignoring click');
+        return;
+    }
+
     const { gridX, gridY } = canvasToGrid(canvasX, canvasY, gameState.grid.cellSize);
 
     // Check if click is within grid bounds
@@ -119,7 +130,7 @@ function handleCanvasClick(canvasX, canvasY) {
 
     if (arrow) {
         console.log(`Clicked arrow at (${arrow.x}, ${arrow.y}) pointing ${arrow.direction}`);
-        gameState = handleArrowClick(gameState, arrow);
+        gameState = handleArrowClick(gameState, arrow, performance.now());
 
         console.log('HP:', gameState.hp);
         console.log('Status:', gameState.status);
@@ -189,8 +200,26 @@ function gameLoop(timestamp) {
     } else if (gameState.grid) {
         // Gameplay state
         drawGrid(ctx, gameState.grid);
-        drawArrows(ctx, gameState.grid.arrows, gameState.grid.cellSize, hoveredArrowId);
+        drawArrows(ctx, gameState.grid.arrows, gameState.grid.cellSize, hoveredArrowId, timestamp);
         drawHP(ctx, gameState.hp, gameState.maxHP);
+
+        // Clean up arrows that finished animating
+        const activeArrows = gameState.grid.arrows.filter(arrow => {
+            // Keep arrow if not removed OR still animating
+            return !arrow.isRemoved || arrow.animationState?.isAnimating;
+        });
+
+        if (activeArrows.length !== gameState.grid.arrows.length) {
+            gameState = {
+                ...gameState,
+                grid: { ...gameState.grid, arrows: activeArrows }
+            };
+
+            // Check victory condition after cleanup
+            if (activeArrows.length === 0 && gameState.status === 'playing') {
+                gameState = { ...gameState, status: 'won' };
+            }
+        }
 
         // Draw seed for debugging
         if (gameState.seed) {

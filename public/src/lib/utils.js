@@ -48,3 +48,24 @@ export function canvasToGrid(canvasX, canvasY, cellSize) {
         gridY: Math.floor(canvasY / cellSize)
     };
 }
+
+/**
+ * Ease-out quadratic easing function
+ * Starts fast and slows down (deceleration)
+ * @param {number} t - Progress value in range [0, 1]
+ * @returns {number} Eased progress value in range [0, 1]
+ */
+export function easeOutQuad(t) {
+    return t * (2 - t);
+}
+
+/**
+ * Linear interpolation between two values
+ * @param {number} start - Start value
+ * @param {number} end - End value
+ * @param {number} t - Interpolation factor [0, 1]
+ * @returns {number} Interpolated value
+ */
+export function lerp(start, end, t) {
+    return start + (end - start) * t;
+}

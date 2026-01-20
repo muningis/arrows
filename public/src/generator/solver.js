@@ -2,7 +2,7 @@
  * Solvability validation using backtracking/BFS
  */
 
-import { canArrowMove } from '../game/arrow.js';
+import { canArrowMove, calculatePath } from '../game/arrow.js';
 
 /**
  * Solves puzzle to verify solvability
@@ -82,4 +82,71 @@ export function solvePuzzle(grid, maxHP = 3) {
 export function isPuzzleSolvable(grid, maxHP = 3) {
     const solution = solvePuzzle(grid, maxHP);
     return solution !== null && solution.hpCost <= maxHP;
+}
+
+/**
+ * Detects if arrows form mutual blocking cycles (unsolvable configurations)
+ * Uses DFS-based cycle detection on the blocking dependency graph
+ * @param {Array<Object>} arrows - All arrows in puzzle
+ * @param {number} gridSize - Grid dimensions
+ * @returns {boolean} True if cycle exists (puzzle invalid)
+ */
+export function hasMutualBlockingCycle(arrows, gridSize) {
+    // Build blocking graph: arrow -> arrows it blocks
+    const graph = new Map();
+
+    for (const arrow of arrows) {
+        if (arrow.isRemoved) continue;
+
+        // Find what arrows this arrow blocks
+        const blockedArrows = [];
+        const arrowPath = calculatePath(arrow, gridSize);
+
+        for (const other of arrows) {
+            if (other.isRemoved || other.id === arrow.id) continue;
+
+            // Check if arrow is in other's path (blocks other)
+            const isBlocking = arrowPath.some(cell =>
+                cell.x === other.x && cell.y === other.y
+            );
+
+            if (isBlocking) {
+                blockedArrows.push(other.id);
+            }
+        }
+
+        graph.set(arrow.id, blockedArrows);
+    }
+
+    // DFS cycle detection
+    const visited = new Set();
+    const recStack = new Set(); // Recursion stack for current path
+
+    function dfs(arrowId) {
+        visited.add(arrowId);
+        recStack.add(arrowId);
+
+        const neighbors = graph.get(arrowId) || [];
+        for (const neighborId of neighbors) {
+            if (!visited.has(neighborId)) {
+                if (dfs(neighborId)) return true; // Cycle found in subtree
+            } else if (recStack.has(neighborId)) {
+                return true; // Back edge = cycle
+            }
+        }
+
+        recStack.delete(arrowId); // Backtrack
+        return false;
+    }
+
+    // Check each connected component
+    for (const arrow of arrows) {
+        if (!arrow.isRemoved && !visited.has(arrow.id)) {
+            if (dfs(arrow.id)) {
+                return true; // Cycle detected
+            }
+        }
+    }
+
+    return false; // No cycles
 }
